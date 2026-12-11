@@ -1,486 +1,505 @@
-
 @extends('layouts.admin')
 
 @section('title', 'Dashboard')
 
 @section('content')
 @php
-    // Safe defaults until the DashboardController supplies live data.
     $stats = $stats ?? [];
 
-    $evangelismCards = [
-        ['label' => 'Evangelistic Contacts', 'key' => 'total_evangelistic_contacts', 'icon' => 'fa-bullhorn'],
-        ['label' => 'Spiritual Interest', 'key' => 'total_spiritual_interest', 'icon' => 'fa-heart'],
-        ['label' => 'Monthly Contacts', 'key' => 'monthly_evangelistic_contacts', 'icon' => 'fa-calendar-days'],
-        ['label' => 'Monthly Spiritual Interest', 'key' => 'monthly_spiritual_interest', 'icon' => 'fa-hand-holding-heart'],
-        ['label' => 'Year-to-Date Contacts', 'key' => 'yearly_evangelistic_contacts', 'icon' => 'fa-chart-line'],
-        ['label' => 'Year-to-Date Spiritual Interest', 'key' => 'yearly_spiritual_interest', 'icon' => 'fa-chart-column'],
+    $format = fn ($value) => number_format((float) ($value ?? 0));
+
+    // The DashboardController may provide these collections. Empty collections
+    // keep the page safe while the corresponding live queries are being added.
+    $campusSummary = collect($campusSummary ?? $campusTargetSummary ?? []);
+    $recentEvangelism = collect($recentEvangelism ?? []);
+    $recentCclSessions = collect($recentCclSessions ?? []);
+    $recentActivities = collect($recentActivities ?? []);
+
+    $campusNames = [
+        'Siquijor State College',
+        'Carmel College',
+        'Larena National Vocational School',
+        'San Juan National High School',
+        'Maria National High School',
+        'Enrique Villanueva National High School',
+        'Lazi National Agricultural School',
     ];
 
-    $discipleshipCards = [
-        ['label' => 'Total Discipleship Records', 'key' => 'total_enrolled', 'icon' => 'fa-user-plus'],
-        ['label' => 'Records Added in Period', 'key' => 'discipleship_records_added', 'icon' => 'fa-calendar-plus'],
-        ['label' => 'Total Decisions', 'key' => 'total_decisions', 'icon' => 'fa-heart-circle-check'],
-        ['label' => 'Total Graduates', 'key' => 'total_graduates', 'icon' => 'fa-graduation-cap'],
-        ['label' => 'Active Disciples', 'key' => 'active_disciples', 'icon' => 'fa-people-group'],
-        ['label' => 'Active CCL Leaders', 'key' => 'active_ccl_leaders', 'icon' => 'fa-user-check'],
-        ['label' => 'Disciples Needing Follow-up', 'key' => 'disciples_needing_followup', 'icon' => 'fa-clock'],
-        ['label' => 'Total CCL Sessions', 'key' => 'total_ccl_sessions', 'icon' => 'fa-book-open'],
+    $selectedYear = request('year', now('Asia/Manila')->year);
+    $selectedMonth = request('month', now('Asia/Manila')->month);
+
+    $primaryCards = [
+        [
+            'label' => 'Evangelistic Contacts',
+            'value' => $stats['total_evangelistic_contacts'] ?? 0,
+            'note' => 'Individuals reached with the Gospel',
+            'icon' => 'fa-bullhorn',
+        ],
+        [
+            'label' => 'Spiritual Interest',
+            'value' => $stats['total_spiritual_interest'] ?? 0,
+            'note' => 'Individuals who expressed spiritual interest',
+            'icon' => 'fa-heart',
+        ],
+        [
+            'label' => 'Total Disciples',
+            'value' => $stats['total_enrolled'] ?? 0,
+            'note' => 'Registered disciples in the ministry',
+            'icon' => 'fa-people-group',
+        ],
     ];
 
-    $weeklyCards = [
-        ['label' => 'Leaders Active This Week', 'key' => 'leaders_active_this_week', 'icon' => 'fa-circle-check'],
-        ['label' => 'Leaders Without Activity', 'key' => 'leaders_without_activity', 'icon' => 'fa-user-clock'],
-        ['label' => 'Leaders Needing Follow-up', 'key' => 'leaders_needing_followup', 'icon' => 'fa-bell'],
-        ['label' => 'Disciples Taking CCL', 'key' => 'disciples_currently_taking_ccl', 'icon' => 'fa-book-open-reader'],
-        ['label' => 'Disciples Without Recent Activity', 'key' => 'disciples_without_recent_activity', 'icon' => 'fa-calendar-xmark'],
-        ['label' => 'Disciples With No Recent Progress', 'key' => 'disciples_with_no_recent_progress', 'icon' => 'fa-chart-line'],
+    $milestoneCards = [
+        ['label' => 'CCL Enrolled', 'lesson' => 'L1', 'description' => 'Approved completion of Lesson 1', 'value' => $stats['total_enrolled'] ?? 0],
+        ['label' => 'CCL Decision', 'lesson' => 'L5', 'description' => 'Approved completion of Lesson 5', 'value' => $stats['total_decisions'] ?? 0],
+        ['label' => 'CCL Graduates', 'lesson' => 'L10', 'description' => 'Approved completion of all 10 lessons', 'value' => $stats['total_graduates'] ?? 0],
     ];
+
+    $targetCards = [
+        ['label' => 'Evangelistic Contacts', 'actual' => 'actual_evangelistic_contacts', 'target' => 'target_evangelistic_contacts', 'progress' => 'evangelism_target_progress'],
+        ['label' => 'Spiritual Interest', 'actual' => 'actual_spiritual_interest', 'target' => 'target_spiritual_interest', 'progress' => 'spiritual_interest_target_progress'],
+        ['label' => 'CCL Enrolled', 'actual' => 'actual_enrolled', 'target' => 'target_enrolled', 'progress' => 'enrolled_target_progress'],
+        ['label' => 'CCL Decision', 'actual' => 'actual_decisions', 'target' => 'target_decisions', 'progress' => 'decision_target_progress'],
+        ['label' => 'CCL Graduates', 'actual' => 'actual_graduates', 'target' => 'target_graduates', 'progress' => 'graduates_target_progress'],
+    ];
+
+    $monthlyRows = collect($monthlyAccomplishments ?? []);
 @endphp
 
-{{-- PAGE INTRO --}}
-<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
-    <div>
-        <p class="text-sm font-semibold text-green-700 mb-1">
-            MINISTRY OVERVIEW
-        </p>
-        <h2 class="text-2xl font-bold tracking-tight text-slate-800 dark:text-white">
-            Welcome to Phiplippine Student Alliance Lay Movement Inc. (PSALM)
-        </h2>
-        <p class="text-sm text-slate-500 mt-1">
-            Ministry reporting and monitoring dashboard.
-        </p>
-    </div>
+<style>
+    .psalm-dashboard { color:#181d17; font-family:"PT Sans",Arial,sans-serif; }
+    .psalm-dashboard * { box-sizing:border-box; }
+    .psalm-dashboard .pd-panel { background:#fff; border:1px solid #c3c8bf; border-radius:12px; }
+    .psalm-dashboard .pd-muted { color:#596158; }
+    .psalm-dashboard .pd-eyebrow { color:#15803d; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .psalm-dashboard .pd-title { color:#181d17; font-family:Archivo,Arial,sans-serif; font-weight:700; letter-spacing:-.02em; }
+    .psalm-dashboard .pd-section-title { color:#181d17; font-family:Archivo,Arial,sans-serif; font-size:18px; font-weight:700; }
+    .psalm-dashboard .pd-label { color:#596158; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+    .psalm-dashboard .pd-number { color:#181d17; font-family:Archivo,Arial,sans-serif; font-size:30px; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
+    .psalm-dashboard .pd-icon { display:inline-flex; width:38px; height:38px; align-items:center; justify-content:center; border-radius:10px; background:#dcfce7; color:#15803d; }
+    .psalm-dashboard .pd-chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 10px; background:#dcfce7; color:#14532d; font-size:11px; font-weight:700; }
+    .psalm-dashboard .pd-filter { width:100%; border:1px solid #c3c8bf; border-radius:8px; background:#fff; color:#181d17; padding:9px 11px; font-size:14px; }
+    .psalm-dashboard .pd-filter:focus { outline:2px solid #16a34a; outline-offset:1px; }
+    .psalm-dashboard .pd-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:8px; padding:10px 15px; font-size:13px; font-weight:700; }
+    .psalm-dashboard .pd-btn-primary { background:#15803d; color:#fff; }
+    .psalm-dashboard .pd-btn-primary:hover { background:#006c49; }
+    .psalm-dashboard .pd-btn-secondary { border:1px solid #c3c8bf; background:#fff; color:#181d17; }
+    .psalm-dashboard .pd-progress { height:9px; overflow:hidden; border-radius:99px; background:#edf2e9; }
+    .psalm-dashboard .pd-progress > span { display:block; height:100%; border-radius:99px; background:#16a34a; }
+    .psalm-dashboard .pd-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .psalm-dashboard .pd-table th { background:#f6fff2; color:#596158; font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; text-align:left; }
+    .psalm-dashboard .pd-table th,.psalm-dashboard .pd-table td { padding:12px 15px; border-bottom:1px solid #e5e9e2; white-space:nowrap; }
+    .psalm-dashboard .pd-table tr:last-child td { border-bottom:0; }
+    .psalm-dashboard .pd-table .pd-right { text-align:right; }
+    .psalm-dashboard .pd-scroll { overflow-x:auto; }
+    .psalm-dashboard .pd-stat-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+    .psalm-dashboard .pd-milestone-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+    .psalm-dashboard .pd-overview-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr); gap:20px; }
+    .psalm-dashboard .pd-bottom-grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr); gap:20px; }
+    .psalm-dashboard .pd-filter-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)) auto; gap:12px; align-items:end; }
+    .psalm-dashboard .pd-funnel-row { display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid #e5e9e2; }
+    .psalm-dashboard .pd-funnel-row:last-child { border-bottom:0; }
+    .psalm-dashboard .pd-activity { display:flex; gap:12px; padding:13px 0; border-bottom:1px solid #e5e9e2; }
+    .psalm-dashboard .pd-activity:last-child { border-bottom:0; }
+    .psalm-dashboard .pd-chart-bars { display:flex; height:190px; align-items:end; justify-content:space-around; gap:12px; border-bottom:1px solid #c3c8bf; padding:10px 8px 0; }
+    .psalm-dashboard .pd-chart-col { display:flex; height:100%; flex:1; flex-direction:column; align-items:center; justify-content:end; gap:7px; }
+    .psalm-dashboard .pd-chart-bar { width:min(34px,75%); min-height:3px; border-radius:6px 6px 0 0; background:#16a34a; }
+    .psalm-dashboard .pd-chart-label { color:#737971; font-size:11px; }
+    @media(max-width:1100px) {
+        .psalm-dashboard .pd-filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+        .psalm-dashboard .pd-overview-grid,.psalm-dashboard .pd-bottom-grid { grid-template-columns:1fr; }
+    }
+    @media(max-width:700px) {
+        .psalm-dashboard .pd-stat-grid,.psalm-dashboard .pd-milestone-grid { grid-template-columns:1fr; }
+        .psalm-dashboard .pd-filter-grid { grid-template-columns:1fr 1fr; }
+        .psalm-dashboard .pd-number { font-size:27px; }
+    }
+</style>
 
-    <div class="text-sm text-slate-500">
-        <i class="fa-regular fa-calendar mr-2 text-green-600"></i>
-        {{ now()->timezone('Asia/Manila')->format('F d, Y') }}
-    </div>
-</div>
-
-{{-- REPORT FILTERS --}}
-<div class="glass-panel rounded-2xl p-5 mb-8">
-    <div class="flex items-center gap-2 mb-4">
-        <h3 class="font-bold text-slate-800 dark:text-white">Report Filters</h3>
-    </div>
-
-    <form method="GET" action="{{ route('dashboard') }}"
-          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
-
+<div class="psalm-dashboard space-y-6">
+    {{-- Page heading --}}
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-2">Reporting Year</label>
-            <select name="year"
-                    class="w-full rounded-xl border-slate-200 dark:border-white/10 dark:bg-slate-900 text-sm focus:border-green-500 focus:ring-green-500">
-                <option value="">All Years</option>
-                @foreach(($years ?? []) as $year)
-                    <option value="{{ $year }}" @selected(request('year') == $year)>
-                        {{ $year }}
-                    </option>
-                @endforeach
-            </select>
-        </div>
-
-        <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-2">Month</label>
-            <select name="month"
-                    class="w-full rounded-xl border-slate-200 dark:border-white/10 dark:bg-slate-900 text-sm focus:border-green-500 focus:ring-green-500">
-                <option value="">All Months</option>
-                @foreach(range(1, 12) as $month)
-                    <option value="{{ $month }}" @selected(request('month') == $month)>
-                        {{ \Carbon\Carbon::create()->month($month)->format('F') }}
-                    </option>
-                @endforeach
-            </select>
-        </div>
-
-        <div class="sm:col-span-2 flex justify-end gap-2">
-            <a href="{{ route('dashboard') }}"
-               class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5">
-                Reset
-            </a>
-            <button type="submit"
-                class="px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold shadow-lg shadow-green-600/20">
-                Apply Filters
-            </button>
-        </div>
-    </form>
-</div>
-
-<div class="rounded-xl border border-amber-200 bg-amber-50 text-amber-800 px-4 py-3 text-sm mb-6">
-    Some ministry metrics and leader-level monitoring are placeholders until the database includes the required relationships and milestone fields. The live counts currently use the existing Evangelism, Discipleship, and CCL session records.
-</div>
-
-{{-- REUSABLE STAT CARD STYLE --}}
-{{-- EVANGELISM --}}
-<div class="mb-8">
-    <div class="flex items-center justify-between mb-4">
-        <div>
-            <h3 class="text-lg font-bold text-slate-800 dark:text-white">
-                Evangelism
-            </h3>
-            <p class="text-xs text-slate-500 mt-1">Gospel-sharing and spiritual response overview</p>
-        </div>
-        <a href="{{ \Illuminate\Support\Facades\Route::has('admin.evangelism.index') ? route('admin.evangelism.index') : '#' }}"
-           class="text-xs font-semibold text-green-600 hover:text-green-700">
-            View Records <i class="fa-solid fa-arrow-right ml-1"></i>
-        </a>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        @foreach($evangelismCards as $card)
-            <div class="glass-panel rounded-2xl p-5 hover:shadow-lg hover:shadow-green-900/5 transition-all">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs text-slate-400">Report total</span>
-                </div>
-                <p class="text-sm text-slate-500 mt-4">{{ $card['label'] }}</p>
-                <h4 class="text-3xl font-extrabold text-slate-800 dark:text-white mt-1">
-                    {{ number_format($stats[$card['key']] ?? 0) }}
-                </h4>
+            <p class="pd-eyebrow mb-1">Siquijor District • Ministry Overview</p>
+            <div class="flex flex-wrap items-center gap-3">
+                <h2 class="pd-title text-2xl md:text-3xl">Ministry Dashboard</h2>
+                <span class="pd-chip"><span class="h-2 w-2 rounded-full bg-emerald-500"></span> Asia/Manila • Cutoff 5th</span>
             </div>
-        @endforeach
-    </div>
-</div>
-
-{{-- DISCIPLESHIP --}}
-<div class="mb-8">
-    <div class="flex items-center justify-between mb-4">
-        <div>
-            <h3 class="text-lg font-bold text-slate-800 dark:text-white">
-                Discipleship & CCL
-            </h3>
-            <p class="text-xs text-slate-500 mt-1">Disciples, CCL leaders, milestones, and sessions</p>
+            <p class="pd-muted mt-2 text-sm">Centralized evangelism, discipleship, and Caring Circle Lesson accomplishments.</p>
         </div>
-        <a href="{{ \Illuminate\Support\Facades\Route::has('admin.discipleship.index') ? route('admin.discipleship.index') : '#' }}"
-           class="text-xs font-semibold text-green-600 hover:text-green-700">
-            View Disciples <i class="fa-solid fa-arrow-right ml-1"></i>
-        </a>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        @foreach($discipleshipCards as $card)
-            <div class="glass-panel rounded-2xl p-5 hover:shadow-lg hover:shadow-green-900/5 transition-all">
-                <p class="text-sm text-slate-500 mt-4">{{ $card['label'] }}</p>
-                <h4 class="text-3xl font-extrabold text-slate-800 dark:text-white mt-1">
-                    {{ number_format($stats[$card['key']] ?? 0) }}
-                </h4>
-            </div>
-        @endforeach
-    </div>
-</div>
-
-{{-- TARGETS AND DISTRICT/CAMPUS OVERVIEW --}}
-<div class="mb-8">
-    <div class="flex items-center justify-between mb-4">
-        <div>
-            <h3 class="text-lg font-bold text-slate-800 dark:text-white">Targets & District Overview</h3>
-            <p class="text-xs text-slate-500 mt-1">Central targets and registered district/campus counts for the selected reporting period</p>
+        <div class="flex flex-wrap gap-2">
+            <span class="pd-muted self-center text-sm"><i class="fa-regular fa-calendar mr-2 text-green-700"></i>{{ now('Asia/Manila')->format('F d, Y') }}</span>
+            @if(\Illuminate\Support\Facades\Route::has('admin.evangelism.create'))
+                <a href="{{ route('admin.evangelism.create') }}" class="pd-btn pd-btn-primary"><i class="fa-solid fa-plus"></i> Record Contact</a>
+            @endif
         </div>
-        @if(\Illuminate\Support\Facades\Route::has('admin.targets.index'))
-            <a href="{{ route('admin.targets.index', ['year' => request('year') ?: now()->year]) }}" class="text-xs font-semibold text-green-600 hover:text-green-700">View Targets <i class="fa-solid fa-arrow-right ml-1"></i></a>
-        @endif
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        @foreach([
-            ['label' => 'Central Evangelism Target', 'key' => 'target_evangelistic_contacts'],
-            ['label' => 'Central Enrollment Target', 'key' => 'target_enrolled'],
-            ['label' => 'Spiritual Interest Target', 'key' => 'target_spiritual_interest'],
-            ['label' => 'Decision Target', 'key' => 'target_decisions'],
-            ['label' => 'Graduates Target', 'key' => 'target_graduates'],
-            ['label' => 'Active Districts', 'key' => 'active_districts'],
-            ['label' => 'Active Campuses', 'key' => 'active_campuses'],
-        ] as $card)
-            <div class="glass-panel rounded-2xl p-5">
-                <p class="text-sm text-slate-500">{{ $card['label'] }}</p>
-                <h4 class="text-3xl font-extrabold text-slate-800 dark:text-white mt-2">{{ number_format($stats[$card['key']] ?? 0) }}</h4>
-            </div>
-        @endforeach
-    </div>
-</div>
+    </header>
 
-<div class="mb-8">
-    <div class="mb-4">
-        <h3 class="text-lg font-bold text-slate-800 dark:text-white">Actual vs Central Target</h3>
-        <p class="text-xs text-slate-500 mt-1">
-            {{ request('month') ? \Carbon\Carbon::create()->month((int) request('month'))->format('F') . ' ' : '' }}{{ request('year') ?: now()->year }} performance using recorded Evangelism and Discipleship entries
-        </p>
-    </div>
-
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        @foreach([
-            ['label' => 'Evangelistic Contacts', 'actual' => 'actual_evangelistic_contacts', 'target' => 'target_evangelistic_contacts', 'progress' => 'evangelism_target_progress'],
-        ] as $comparison)
-            @php
-                $actual = (int) ($stats[$comparison['actual']] ?? 0);
-                $target = (int) ($stats[$comparison['target']] ?? 0);
-                $progress = $stats[$comparison['progress']] ?? null;
-                $barWidth = $progress === null ? 0 : min(100, max(0, $progress));
-            @endphp
-            <div class="glass-panel rounded-2xl p-5">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">{{ $comparison['label'] }}</p>
-                        <p class="text-xs text-slate-500 mt-1">Actual recorded vs target</p>
-                    </div>
-                    @if($progress !== null)
-                        <span class="rounded-full bg-green-100 text-green-700 px-3 py-1 text-xs font-bold">{{ number_format($progress, 1) }}%</span>
-                    @else
-                        <span class="rounded-full bg-slate-100 text-slate-500 px-3 py-1 text-xs font-semibold">No target set</span>
+    {{-- Dashboard filters --}}
+    <section class="pd-panel p-4 md:p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-base">Dashboard Filters</h3>
+            <span class="pd-muted text-xs">Choose a reporting period and coverage</span>
+        </div>
+        <form method="GET" action="{{ route('dashboard') }}" class="pd-filter-grid">
+            <label class="block">
+                <span class="pd-label block mb-2">School Year</span>
+                <select name="year" class="pd-filter">
+                    <option value="">All Years</option>
+                    @foreach(($years ?? []) as $year)
+                        <option value="{{ $year }}" @selected((string) request('year') === (string) $year)>{{ $year }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="block">
+                <span class="pd-label block mb-2">Reporting Month</span>
+                <select name="month" class="pd-filter">
+                    <option value="">All Months</option>
+                    @foreach(range(1,12) as $month)
+                        <option value="{{ $month }}" @selected((string) request('month') === (string) $month)>{{ \Carbon\Carbon::create()->month($month)->format('F') }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="block">
+                <span class="pd-label block mb-2">District</span>
+                <select name="district_id" class="pd-filter">
+                    <option value="">All Districts</option>
+                    @foreach(($districts ?? []) as $district)
+                        <option value="{{ $district->id }}" @selected((string) request('district_id') === (string) $district->id)>{{ $district->name }}</option>
+                    @endforeach
+                    @if(empty($districts) && !request('district_id'))
+                        <option value="siquijor" selected>Siquijor District</option>
                     @endif
-                </div>
-                <div class="flex items-end gap-2 mt-5">
-                    <span class="text-3xl font-extrabold text-slate-800 dark:text-white">{{ number_format($actual) }}</span>
-                    <span class="text-sm text-slate-400 mb-1">/ {{ number_format($target) }} target</span>
-                </div>
-                <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-700 mt-4 overflow-hidden">
-                    <div class="h-full rounded-full bg-emerald-500 transition-all"
-                        style="width: {{ $barWidth }}%">
+                </select>
+            </label>
+            <label class="block">
+                <span class="pd-label block mb-2">Campus</span>
+                <select name="campus_id" class="pd-filter">
+                    <option value="">All Campuses (7)</option>
+                    @foreach(($campuses ?? []) as $campus)
+                        <option value="{{ $campus->id }}" @selected((string) request('campus_id') === (string) $campus->id)>{{ $campus->name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="block">
+                <span class="pd-label block mb-2">CCL Leader</span>
+                <select name="leader_id" class="pd-filter">
+                    <option value="">All Leaders</option>
+                    @foreach(($cclLeaders ?? []) as $leader)
+                        <option value="{{ $leader->id }}" @selected((string) request('leader_id') === (string) $leader->id)>{{ $leader->name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <div class="flex gap-2">
+                <a href="{{ route('dashboard') }}" class="pd-btn pd-btn-secondary">Reset</a>
+                <button type="submit" class="pd-btn pd-btn-primary">Apply</button>
+            </div>
+        </form>
+    </section>
+
+    {{-- Main monthly accomplishment indicators --}}
+    <section aria-label="Primary Ministry Statistics">
+        <div class="flex items-center justify-between mb-3">
+            <div>
+                <h3 class="pd-section-title">Ministry Accomplishments</h3>
+                <p class="pd-muted text-xs mt-1">Monthly and cumulative ministry indicators for the selected period</p>
+            </div>
+            <span class="pd-chip">Monthly overview</span>
+        </div>
+        <div class="pd-stat-grid">
+            @foreach($primaryCards as $card)
+                <article class="pd-panel p-5 flex flex-col justify-between gap-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="pd-label">{{ $card['label'] }}</span>
+                        <span class="pd-icon"><i class="fa-solid {{ $card['icon'] }}"></i></span>
                     </div>
+                    <div>
+                        <p class="pd-number">{{ $format($card['value']) }}</p>
+                        <p class="pd-muted text-xs mt-2">{{ $card['note'] }}</p>
+                    </div>
+                </article>
+            @endforeach
+        </div>
+    </section>
+
+    {{-- CCL milestone summary --}}
+    <section aria-label="Caring Circle Lesson Milestones">
+        <div class="mb-3">
+            <h3 class="pd-section-title">Caring Circle Lesson Milestones</h3>
+            <p class="pd-muted text-xs mt-1">Only approved lesson completions should count toward these milestones.</p>
+        </div>
+        <div class="pd-milestone-grid">
+            @foreach($milestoneCards as $card)
+                <article class="pd-panel p-4 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="pd-icon font-mono font-bold">{{ $card['lesson'] }}</span>
+                        <div class="min-w-0">
+                            <h4 class="font-bold text-sm">{{ $card['label'] }}</h4>
+                            <p class="pd-muted text-xs mt-1">{{ $card['description'] }}</p>
+                        </div>
+                    </div>
+                    <p class="pd-title text-2xl tabular-nums">{{ $format($card['value']) }}</p>
+                </article>
+            @endforeach
+        </div>
+    </section>
+
+    {{-- Accomplishment overview and target progress --}}
+    <section class="pd-overview-grid">
+        <article class="pd-panel p-4 md:p-5">
+            <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                <div>
+                    <h3 class="pd-section-title">Accomplishment Overview</h3>
+                    <p class="pd-muted text-xs mt-1">Monthly ministry accomplishment summary</p>
                 </div>
-                @if($target > 0)
-                    <p class="text-xs text-slate-500 mt-2">{{ number_format(max(0, $target - $actual)) }} remaining to reach target</p>
+                <span class="pd-chip">{{ request('month') ? \Carbon\Carbon::create()->month((int) request('month'))->format('F') : now('Asia/Manila')->format('F') }} {{ request('year', now('Asia/Manila')->year) }}</span>
+            </header>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                <div class="rounded-lg p-4" style="background:#f6fff2">
+                    <p class="pd-label">Monthly Evangelistic Contact</p>
+                    <p class="pd-number mt-2">{{ $format($stats['monthly_evangelistic_contacts'] ?? 0) }}</p>
+                    <p class="pd-muted text-xs mt-1">Recorded for selected month</p>
+                </div>
+                <div class="rounded-lg p-4" style="background:#f6fff2">
+                    <p class="pd-label">Monthly CCL Sessions</p>
+                    <p class="pd-number mt-2">{{ $format($stats['monthly_ccl_sessions'] ?? 0) }}</p>
+                    <p class="pd-muted text-xs mt-1">Conducted sessions for selected month</p>
+                </div>
+                <div class="rounded-lg p-4" style="background:#f6fff2">
+                    <p class="pd-label">Monthly Spiritual Interest</p>
+                    <p class="pd-number mt-2">{{ $format($stats['monthly_spiritual_interest'] ?? 0) }}</p>
+                    <p class="pd-muted text-xs mt-1">Recorded for selected month</p>
+                </div>
+                <div class="rounded-lg p-4" style="background:#f6fff2">
+                    <p class="pd-label">Monthly CCL Lesson Progress</p>
+                    <p class="pd-number mt-2">{{ $format($stats['monthly_ccl_lesson_progress'] ?? 0) }}</p>
+                    <p class="pd-muted text-xs mt-1">Approved lesson completions for selected month</p>
+                </div>
+            </div>
+
+            <div class="mb-5">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <h4 class="font-bold text-sm">Monthly Trend</h4>
+                    <span class="pd-muted text-xs">Monthly records supplied by the dashboard controller</span>
+                </div>
+                @if($monthlyRows->isNotEmpty())
+                    @php
+                        $maxMonthly = max(1, (float) $monthlyRows->max(function ($row) {
+                            return max(
+                                (float) data_get($row, 'evangelistic_contacts', 0),
+                                (float) data_get($row, 'spiritual_interest', 0),
+                                (float) data_get($row, 'ccl_sessions', 0)
+                            );
+                        }));
+                    @endphp
+                    <div class="pd-chart-bars" role="img" aria-label="Monthly accomplishment chart">
+                        @foreach($monthlyRows as $row)
+                            @php
+                                $contacts = (float) data_get($row, 'evangelistic_contacts', 0);
+                                $interest = (float) data_get($row, 'spiritual_interest', 0);
+                                $sessions = (float) data_get($row, 'ccl_sessions', 0);
+                                $height = max($contacts, $interest, $sessions) / $maxMonthly * 100;
+                            @endphp
+                            <div class="pd-chart-col" title="Contacts: {{ $format($contacts) }}, Spiritual Interest: {{ $format($interest) }}, CCL Sessions: {{ $format($sessions) }}">
+                                <span class="pd-chart-bar" style="height:{{ max(3, $height) }}%"></span>
+                                <span class="pd-chart-label">{{ data_get($row, 'month_label', data_get($row, 'month', '—')) }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-wrap gap-4 mt-3">
+                        <span class="pd-muted text-xs"><span class="inline-block w-2 h-2 rounded-full bg-green-600 mr-1"></span>Monthly accomplishment volume</span>
+                    </div>
                 @else
-                    <p class="text-xs text-slate-500 mt-2">Set a central target to display achievement progress.</p>
+                    <div class="rounded-lg p-5 text-center text-sm pd-muted" style="background:#f6fff2">
+                        Monthly trend data will appear here when the DashboardController supplies the monthly accomplishment series.
+                    </div>
                 @endif
             </div>
-        @endforeach
-    </div>
-</div>
 
-<div class="rounded-xl border border-amber-200 bg-amber-50 text-amber-800 px-4 py-3 text-sm mb-6">
-    Actual-vs-target progress is currently available for Evangelistic Contacts only. The Discipleship module has a record creation timestamp but no verified enrollment date, so records added are not treated as official enrollment actuals. Spiritual Interest, Decisions, and Graduates remain target-only indicators because the source records do not contain verified outcome fields. District/campus target achievement is not yet available because Evangelism and Discipleship records do not store district/campus IDs.
-</div>
-
-{{-- DISTRICT AND CAMPUS TARGET ALLOCATIONS --}}
-<div class="mb-8 space-y-5">
-    <div>
-        <h3 class="text-lg font-bold text-slate-800 dark:text-white">District & Campus Target Allocations</h3>
-        <p class="text-xs text-slate-500 mt-1">Targets assigned to each district and campus for {{ request('month') ? \Carbon\Carbon::create()->month((int) request('month'))->format('F') . ' ' : '' }}{{ request('year') ?: now()->year }}</p>
-    </div>
-
-    <div class="glass-panel rounded-2xl overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-100 dark:border-white/5">
-            <h4 class="font-semibold text-slate-800 dark:text-white">District Targets</h4>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
-                <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
-                    <tr>
-                        <th class="px-5 py-3 text-left font-semibold">District</th>
-                        <th class="px-4 py-3 text-right font-semibold">Evangelism</th>
-                        <th class="px-4 py-3 text-right font-semibold">Spiritual Interest</th>
-                        <th class="px-4 py-3 text-right font-semibold">Enrollment</th>
-                        <th class="px-4 py-3 text-right font-semibold">Decisions</th>
-                        <th class="px-5 py-3 text-right font-semibold">Graduates</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-white/5">
-                    @forelse(($districtTargetSummary ?? collect()) as $district)
-                        <tr>
-                            <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">{{ $district->name }}</td>
-                            @foreach(['evangelistic_contacts', 'spiritual_interest', 'enrolled', 'decision', 'graduates'] as $indicator)
-                                <td class="px-4 py-3 text-right text-slate-600 dark:text-slate-300 tabular-nums">{{ number_format($district->targets[$indicator] ?? 0) }}</td>
-                            @endforeach
-                        </tr>
-                    @empty
-                        <tr><td colspan="6" class="px-5 py-6 text-center text-slate-400">No districts have been registered.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="glass-panel rounded-2xl overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-100 dark:border-white/5">
-            <h4 class="font-semibold text-slate-800 dark:text-white">Campus Targets</h4>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
-                <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
-                    <tr>
-                        <th class="px-5 py-3 text-left font-semibold">Campus</th>
-                        <th class="px-4 py-3 text-right font-semibold">Evangelism</th>
-                        <th class="px-4 py-3 text-right font-semibold">Spiritual Interest</th>
-                        <th class="px-4 py-3 text-right font-semibold">Enrollment</th>
-                        <th class="px-4 py-3 text-right font-semibold">Decisions</th>
-                        <th class="px-5 py-3 text-right font-semibold">Graduates</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-white/5">
-                    @forelse(($campusTargetSummary ?? collect()) as $campus)
-                        <tr>
-                            <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">{{ $campus->name }}</td>
-                            @foreach(['evangelistic_contacts', 'spiritual_interest', 'enrolled', 'decision', 'graduates'] as $indicator)
-                                <td class="px-4 py-3 text-right text-slate-600 dark:text-slate-300 tabular-nums">{{ number_format($campus->targets[$indicator] ?? 0) }}</td>
-                            @endforeach
-                        </tr>
-                    @empty
-                        <tr><td colspan="6" class="px-5 py-6 text-center text-slate-400">No campuses have been registered.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-
-{{-- WEEKLY MONITORING --}}
-<div class="mb-8">
-    <div class="mb-4">
-        <h3 class="text-lg font-bold text-slate-800 dark:text-white">
-            Weekly Monitoring
-        </h3>
-        <p class="text-xs text-slate-500 mt-1">
-            Weekly CCL activity and disciple follow-up overview
-        </p>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        @foreach($weeklyCards as $card)
-            <div class="glass-panel rounded-2xl p-5">
-                <p class="text-sm text-slate-500 mt-4">{{ $card['label'] }}</p>
-                <h4 class="text-3xl font-extrabold text-slate-800 dark:text-white mt-1">
-                    {{ number_format($stats[$card['key']] ?? 0) }}
-                </h4>
+            <h4 class="font-bold text-sm mb-2">Monthly Indicator Summary</h4>
+            <div class="space-y-1">
+                @foreach([
+                    ['label' => 'Evangelistic Contacts', 'key' => 'monthly_evangelistic_contacts'],
+                    ['label' => 'Spiritual Interest', 'key' => 'monthly_spiritual_interest'],
+                    ['label' => 'Enrolled (Lessons 1–4)', 'key' => 'monthly_enrolled'],
+                    ['label' => 'Decision (Lessons 5–9)', 'key' => 'monthly_decisions'],
+                    ['label' => 'Graduates (Lesson 10)', 'key' => 'monthly_graduates'],
+                    ['label' => 'CCL Sessions', 'key' => 'monthly_ccl_sessions'],
+                ] as $item)
+                    <div class="pd-funnel-row">
+                        <span class="text-sm">{{ $item['label'] }}</span>
+                        <strong class="tabular-nums">{{ $format($stats[$item['key']] ?? 0) }}</strong>
+                    </div>
+                @endforeach
             </div>
-        @endforeach
-    </div>
-</div>
+        </article>
 
-{{-- RECENT EVANGELISM ACTIVITIES --}}
-<div class="glass-panel rounded-3xl overflow-hidden mb-8">
-    <div class="p-5 md:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 dark:border-white/5">
-        <div>
-            <h3 class="font-bold text-slate-800 dark:text-white">Recent Gospel-sharing Activities</h3>
-            <p class="text-xs text-slate-500 mt-1">Latest recorded evangelism activities</p>
-        </div>
+        <article class="pd-panel p-4 md:p-5">
+            <header class="mb-4">
+                <h3 class="pd-section-title">Target vs. Actual</h3>
+                <p class="pd-muted text-xs mt-1">Annual Siquijor District goals</p>
+            </header>
+            <div class="space-y-5">
+                @foreach($targetCards as $targetCard)
+                    @php
+                        $actual = (float) ($stats[$targetCard['actual']] ?? 0);
+                        $target = (float) ($stats[$targetCard['target']] ?? 0);
+                        $progress = $target > 0 ? ($actual / $target) * 100 : null;
+                        $barWidth = $progress === null ? 0 : min(100, max(0, $progress));
+                    @endphp
+                    <div>
+                        <div class="flex items-start justify-between gap-3 mb-1">
+                            <span class="text-sm font-bold">{{ $targetCard['label'] }}</span>
+                            @if($progress !== null)
+                                <span class="pd-chip">{{ number_format($progress, 1) }}%</span>
+                            @else
+                                <span class="text-xs text-slate-500">No target set</span>
+                            @endif
+                        </div>
+                        <p class="pd-muted text-xs mb-2">{{ $format($actual) }} / {{ $format($target) }}</p>
+                        <div class="pd-progress"><span style="width:{{ $barWidth }}%"></span></div>
+                        @if($target > 0)
+                            <p class="pd-muted text-xs mt-1">{{ $format(max(0, $target - $actual)) }} remaining to target</p>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+            @if(\Illuminate\Support\Facades\Route::has('admin.targets.index'))
+                <a href="{{ route('admin.targets.index') }}" class="inline-flex items-center gap-2 text-sm font-bold text-green-700 mt-5">Manage Targets <i class="fa-solid fa-arrow-right"></i></a>
+            @endif
+        </article>
+    </section>
 
-        @if(\Illuminate\Support\Facades\Route::has('admin.evangelism.index'))
-            <a href="{{ route('admin.evangelism.index') }}"
-               class="text-sm font-semibold text-green-600 hover:text-green-700">
-                View all <i class="fa-solid fa-arrow-right ml-1"></i>
-            </a>
-        @endif
-    </div>
+    {{-- Campus summary and recent ministry activities --}}
+    <section class="pd-bottom-grid">
+        <article class="pd-panel overflow-hidden">
+            <header class="p-4 md:p-5 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="pd-section-title">Campus Summary</h3>
+                    <p class="pd-muted text-xs mt-1">Actual database totals by campus</p>
+                </div>
+                @if(\Illuminate\Support\Facades\Route::has('admin.districts.index'))
+                    <a href="{{ route('admin.districts.index') }}" class="text-xs font-bold text-green-700 whitespace-nowrap">View All <i class="fa-solid fa-arrow-right ml-1"></i></a>
+                @endif
+            </header>
+            <div class="pd-scroll">
+                <table class="pd-table">
+                    <thead>
+                        <tr>
+                            <th>Campus</th>
+                            <th class="pd-right">Contacts</th>
+                            <th class="pd-right">Interest</th>
+                            <th class="pd-right">Active Disciples</th>
+                            <th class="pd-right">Target</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($campusSummary as $campus)
+                            <tr>
+                                <td class="font-semibold">{{ $campus->name ?? '—' }}</td>
+                                <td class="pd-right">{{ $format(data_get($campus, 'evangelistic_contacts', data_get($campus, 'contacts', 0))) }}</td>
+                                <td class="pd-right">{{ $format(data_get($campus, 'spiritual_interest', data_get($campus, 'interest', 0))) }}</td>
+                                <td class="pd-right">{{ $format(data_get($campus, 'active_disciples', data_get($campus, 'active', 0))) }}</td>
+                                <td class="pd-right">{{ data_get($campus, 'target_progress') !== null ? number_format((float) data_get($campus, 'target_progress'), 1).'%' : '—' }}</td>
+                            </tr>
+                        @empty
+                            @foreach($campusNames as $campusName)
+                                <tr>
+                                    <td class="font-semibold">{{ $campusName }}</td>
+                                    <td class="pd-right">—</td>
+                                    <td class="pd-right">—</td>
+                                    <td class="pd-right">—</td>
+                                    <td class="pd-right">—</td>
+                                </tr>
+                            @endforeach
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </article>
 
-    <div class="overflow-x-auto">
-        <table class="w-full text-left">
-            <thead>
-                <tr class="bg-slate-50/70 dark:bg-white/5 text-[11px] uppercase tracking-wider text-slate-400">
-                    <th class="px-6 py-4 font-semibold">Contact</th>
-                    <th class="px-6 py-4 font-semibold">Campus / District</th>
-                    <th class="px-6 py-4 font-semibold">Evangelist</th>
-                    <th class="px-6 py-4 font-semibold">Date</th>
-                    <th class="px-6 py-4 font-semibold">Approval</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-white/5">
-                @forelse(($recentEvangelism ?? []) as $record)
-                    <tr class="hover:bg-slate-50/70 dark:hover:bg-white/5">
-                        <td class="px-6 py-4">
-                            <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                {{ $record->name ?? 'Unnamed Contact' }}
-                            </p>
-                            <p class="text-xs text-slate-400">
-                                {{ $record->activity_name ?? 'Evangelism activity' }}
-                            </p>
-                        </td>
-                        <td class="px-6 py-4 text-sm text-slate-500">
-                            {{ $record->location ?? '—' }}
-                        </td>
-                        <td class="px-6 py-4 text-sm text-slate-500">
-                            —
-                        </td>
-                        <td class="px-6 py-4 text-sm text-slate-500">
-                            {{ $record->date_reached ? \Carbon\Carbon::parse($record->date_reached)->format('M d, Y') : '—' }}
-                        </td>
-                        <td class="px-6 py-4">
-                            @php($approval = $record->follow_up_status ?? 'pending')
-                            <span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold
-                                {{ $approval === 'approved'
-                                    ? 'bg-green-100 text-green-700'
-                                    : ($approval === 'rejected'
-                                        ? 'bg-rose-100 text-rose-700'
-                                        : 'bg-amber-100 text-amber-700') }}">
-                                {{ ucfirst($approval) }}
-                            </span>
-                        </td>
-                    </tr>
+        <article class="pd-panel p-4 md:p-5">
+            <header class="mb-2">
+                <h3 class="pd-section-title">Recent Activities</h3>
+                <p class="pd-muted text-xs mt-1">Latest recorded database events</p>
+            </header>
+            <div>
+                @forelse($recentActivities as $activity)
+                    <div class="pd-activity">
+                        <span class="pd-icon"><i class="fa-solid fa-clipboard-list"></i></span>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold text-sm">{{ data_get($activity, 'title', 'Ministry Activity') }}</p>
+                            <p class="pd-muted text-xs mt-1">{{ data_get($activity, 'description', 'Recorded ministry activity') }}</p>
+                            <p class="pd-muted text-xs mt-1">{{ data_get($activity, 'created_at') ? \Carbon\Carbon::parse(data_get($activity, 'created_at'))->diffForHumans() : '—' }}</p>
+                        </div>
+                    </div>
                 @empty
-                    <tr>
-                        <td colspan="5" class="px-6 py-12 text-center">
-                            <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400 mb-3">
-                                <i class="fa-solid fa-inbox text-xl"></i>
+                    @forelse($recentEvangelism as $record)
+                        <div class="pd-activity">
+                            <span class="pd-icon"><i class="fa-solid fa-bullhorn"></i></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="font-bold text-sm">{{ $record->name ?? 'Evangelistic Contact' }}</p>
+                                <p class="pd-muted text-xs mt-1">{{ $record->location ?? $record->activity_name ?? 'Evangelism record' }}</p>
+                                <p class="pd-muted text-xs mt-1">{{ $record->date_reached ? \Carbon\Carbon::parse($record->date_reached)->diffForHumans() : '—' }}</p>
                             </div>
-                            <p class="text-sm font-semibold text-slate-500">No recent activities found</p>
-                            <p class="text-xs text-slate-400 mt-1">Recorded gospel-sharing activities will appear here.</p>
-                        </td>
-                    </tr>
+                        </div>
+                    @empty
+                        <p class="pd-muted py-8 text-center text-sm">No recent ministry activities found.</p>
+                    @endforelse
                 @endforelse
-            </tbody>
-        </table>
-    </div>
-</div>
 
-{{-- WEEKLY LEADER MONITORING TABLE --}}
-<div class="glass-panel rounded-3xl overflow-hidden">
-    <div class="p-5 md:p-6 border-b border-slate-100 dark:border-white/5">
-        <h3 class="font-bold text-slate-800 dark:text-white">CCL Leader Weekly Activity</h3>
-        <p class="text-xs text-slate-500 mt-1">
-            Operational overview of leader activity for the current week
-        </p>
-    </div>
+                @foreach($recentCclSessions as $session)
+                    <div class="pd-activity">
+                        <span class="pd-icon"><i class="fa-solid fa-book-open"></i></span>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold text-sm">CCL Session • Lesson {{ $session->lesson_number ?? '—' }}</p>
+                            <p class="pd-muted text-xs mt-1">{{ data_get($session, 'disciple.name', 'Disciple') }}</p>
+                            <p class="pd-muted text-xs mt-1">{{ $session->session_date ? \Carbon\Carbon::parse($session->session_date)->diffForHumans() : '—' }}</p>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </article>
+    </section>
 
-    <div class="overflow-x-auto">
-        <table class="w-full text-left">
-            <thead>
-                <tr class="bg-slate-50/70 dark:bg-white/5 text-[11px] uppercase tracking-wider text-slate-400">
-                    <th class="px-6 py-4 font-semibold">CCL Leader</th>
-                    <th class="px-6 py-4 font-semibold">Total Disciples</th>
-                    <th class="px-6 py-4 font-semibold">Sessions This Week</th>
-                    <th class="px-6 py-4 font-semibold">Last Activity</th>
-                    <th class="px-6 py-4 font-semibold">Weekly Status</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-white/5">
-                @forelse(($weeklyLeaderActivity ?? []) as $leader)
-                    <tr class="hover:bg-slate-50/70 dark:hover:bg-white/5">
-                        <td class="px-6 py-4">
-                            <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                {{ $leader->name }}
-                            </p>
-                            <p class="text-xs text-slate-400">
-                                {{ $leader->campus ?? '—' }}
-                            </p>
-                        </td>
-                        <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
-                            {{ $leader->total_disciples ?? 0 }}
-                        </td>
-                        <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
-                            {{ $leader->sessions_this_week ?? 0 }}
-                        </td>
-                        <td class="px-6 py-4 text-sm text-slate-500">
-                            {{ $leader->last_activity
-                                ? \Carbon\Carbon::parse($leader->last_activity)->format('M d, Y')
-                                : 'No recorded activity' }}
-                        </td>
-                        <td class="px-6 py-4">
-                            @php($status = $leader->weekly_status ?? 'No Activity')
-                            <span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold
-                                {{ $status === 'Active'
-                                    ? 'bg-green-100 text-green-700'
-                                    : 'bg-amber-100 text-amber-700' }}">
-                                {{ $status }}
-                            </span>
-                        </td>
-                    </tr>
-                @empty
+    {{-- Recent evangelism records --}}
+    <section class="pd-panel overflow-hidden">
+        <header class="p-4 md:p-5 flex items-center justify-between gap-3">
+            <div>
+                <h3 class="pd-section-title">Recent Evangelistic Contacts</h3>
+                <p class="pd-muted text-xs mt-1">Latest recorded evangelism entries</p>
+            </div>
+            @if(\Illuminate\Support\Facades\Route::has('admin.evangelism.index'))
+                <a href="{{ route('admin.evangelism.index') }}" class="text-xs font-bold text-green-700">View Records <i class="fa-solid fa-arrow-right ml-1"></i></a>
+            @endif
+        </header>
+        <div class="pd-scroll">
+            <table class="pd-table">
+                <thead>
                     <tr>
-                        <td colspan="5" class="px-6 py-10 text-center text-sm text-slate-400">
-                            No weekly leader monitoring data available.
-                        </td>
+                        <th>Contact</th>
+                        <th>Campus / Location</th>
+                        <th>Activity Date</th>
+                        <th>Spiritual Response</th>
+                        <th>Approval</th>
                     </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @forelse($recentEvangelism as $record)
+                        <tr>
+                            <td class="font-semibold">{{ $record->name ?? 'Unnamed Contact' }}</td>
+                            <td>{{ $record->location ?? '—' }}</td>
+                            <td>{{ $record->date_reached ? \Carbon\Carbon::parse($record->date_reached)->format('M d, Y') : '—' }}</td>
+                            <td>{{ $record->response ?? $record->spiritual_response ?? '—' }}</td>
+                            <td>{{ ucfirst($record->approval_status ?? $record->follow_up_status ?? 'Pending') }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="text-center pd-muted py-8">No recent evangelistic contacts found.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 @endsection

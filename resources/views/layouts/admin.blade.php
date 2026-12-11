@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
       class="h-full"
@@ -146,25 +145,25 @@
                         ],
                         [
                             'route'  => 'admin.discipleship.index',
-                            'icon'   => 'fa-user-group',
+                            'icon'   => 'fa-book-open',
                             'label'  => 'Discipleship',
                             'active' => 'admin.discipleship*'
                         ],
                         [
                             'route'  => 'admin.ccl-leaders.index',
-                            'icon'   => 'fa-user',
+                            'icon'   => 'fa-user-check',
                             'label'  => 'CCL Leaders',
                             'active' => 'admin.ccl-leaders.*',
                         ],
                         [
                             'route'  => 'admin.targets.index',
-                            'icon'   => 'fa-address-book',
+                            'icon'   => 'fa-bullseye',
                             'label'  => 'Targets',
                             'active' => 'admin.targets*'
                         ],
                         [
                             'route'  => 'admin.districts.index',
-                            'icon'   => 'fa-city',
+                            'icon'   => 'fa-map-location-dot',
                             'label'  => 'Districts',
                             'active' => 'admin.districts*'
                         ],
